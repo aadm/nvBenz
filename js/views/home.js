@@ -135,6 +135,12 @@ export async function renderHome() {
     if (!iv || !(iv.consumption > 0)) return '';
     return ` &bull; ${formatConsumption(iv.consumption, consumptionMode)} ${modeLabel}`;
   };
+  // Price per liter derived per row (cost / liters), EUR storage currency
+  const pricePerLiterFor = (f, cur) => {
+    const l = parseFloat(f.liters);
+    if (!l || l <= 0) return ' | —';
+    return ` | ${formatCost(parseFloat(f.cost) / l, cur)}/l`;
+  };
   const listEl = document.getElementById('home-recent-list');
   if (recent.length === 0) {
     listEl.innerHTML = '<div class="list-row"><div class="main"><div class="title">No fill-ups yet</div><div class="subtitle">Log your first refueling</div></div></div>';
@@ -143,7 +149,7 @@ export async function renderHome() {
       <div class="list-row fillup-row" data-id="${f.id}">
         <div class="main">
           <div class="title">${escapeHtml(f.date.slice(0, 10).replace(/-/g, '/'))} &bull; <span class="row-odo">${escapeHtml(f.odo)} km</span></div>
-          <div class="subtitle">${formatVolume(parseFloat(f.liters), units)} &bull; ${formatCost(parseFloat(f.cost), currency)}${consLabelFor(f)} &bull; ${f.full ? 'Full' : 'Partial'}${f.fuelType ? ' &bull; ' + escapeHtml(f.fuelType) : ''}</div>
+          <div class="subtitle">${formatVolume(parseFloat(f.liters), units)} &bull; ${formatCost(parseFloat(f.cost), currency)}${pricePerLiterFor(f, currency)}${consLabelFor(f)} &bull; ${f.full ? 'Full' : 'Partial'}${f.fuelType ? ' &bull; ' + escapeHtml(f.fuelType) : ''}</div>
         </div>
         <div class="trailing">${iconChevronRight(16)}</div>
       </div>
@@ -158,12 +164,16 @@ export async function renderHome() {
     });
   }
 
-  // Draw dual-axis consumption+price chart (last 6 months by date)
+  // Draw dual-axis consumption+cost chart (last 6 months by date).
+  // Y-ranges come from the vehicle's FULL history so limits are stable
+  // and cover the whole operational life of the vehicle.
   setTimeout(() => {
     if (statsChart) { statsChart.destroy(); statsChart = null; }
     import('../charts.js').then((c) => {
       const sixMonths = getLastSixMonths(stats.consumptionOverTime);
-      statsChart = c.consumptionPriceChart('home-consumption-chart', sixMonths, consumptionMode);
+      statsChart = c.consumptionPriceChart('home-consumption-chart', sixMonths, consumptionMode, {
+        rangeData: stats.consumptionOverTime
+      });
     });
   }, 50);
 }

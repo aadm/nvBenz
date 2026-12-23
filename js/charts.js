@@ -63,37 +63,55 @@ function cleanAxisRange(arr, bufferPct = 0.15) {
   return { min, max, step: (max - min) / 2 };
 }
 
-// Fixed consumption axis. Two modes:
-//   km/l    — extent 8-22, ticks 10/15/20, label "X km/l"
-//   l/100km — inverted axis (reverse) so lower l/100km (better) sits at the
-//             top, matching the km/l layout: extent 4.5 (top) to 12.5
-//             (bottom), ticks 5/7/10, label "X l/100km". The middle tick is
-//             deliberately NOT at the geometric midpoint.
-function consumptionAxis(mode) {
-  if (mode === 'l/100km') {
-    return {
-      min: 4.5,
-      max: 12.5,
-      reverse: true,
-      ticks: [5, 7, 10],
-      label: (v) => Math.round(v) + ' l/100km'
-    };
+// Adaptive axis range from the data with a GENEROUS buffer — the plotted
+// lines never touch the extremes. Ranges are computed from the vehicle's
+// FULL history (callers pass rangeData) so limits cover the entire
+// operational life (e.g. much cheaper fuel years ago, a motorbike with
+// higher km/l) instead of hard-coded values that clip outliers.
+// Limits are floored/ceiled to clean steps by magnitude.
+function niceStepFor(abs) {
+  if (abs < 1) return 0.1;
+  if (abs < 5) return 0.25;
+  if (abs < 20) return 0.5;
+  if (abs < 100) return 2;
+  if (abs < 1000) return 10;
+  return 100;
+}
+function adaptiveRange(values, bufferPct = 0.3, clampZero = false) {
+  if (!values || values.length === 0) return { min: 0, max: 1 };
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  if (min === max) {
+    const pad = Math.abs(max || 1) * 0.3;
+    min -= pad;
+    max += pad;
+  } else {
+    const buf = (max - min) * bufferPct;
+    min -= buf;
+    max += buf;
   }
-  return {
-    min: 8,
-    max: 22,
-    reverse: false,
-    ticks: [10, 15, 20],
-    label: (v) => Math.round(v) + ' km/l'
+  if (clampZero && min < 0) min = 0;
+  const sMin = niceStepFor(Math.abs(min));
+  const sMax = niceStepFor(Math.abs(max));
+  min = Math.floor(min / sMin) * sMin;
+  max = Math.ceil(max / sMax) * sMax;
+  if (min === max) max = min + sMax;
+  return { min, max };
+}
+
+// Force exactly 3 ticks at min / mid / max on any scale
+function threeTicksFor(min, max) {
+  return function (scale) {
+    scale.ticks = [min, (min + max) / 2, max];
+    return scale.ticks;
   };
 }
 
-function makeConsumptionTicks(mode) {
-  const axis = consumptionAxis(mode);
-  return function (scale) {
-    scale.ticks = axis.ticks;
-    return scale.ticks;
-  };
+// Consumption label: unit-aware, integers when whole, 1 decimal otherwise
+function consumptionTickLabel(v, mode) {
+  const unit = mode === 'l/100km' ? ' l/100km' : ' km/l';
+  const n = Math.abs(v % 1) < 0.001 ? Math.round(v) : +v.toFixed(1);
+  return n + unit;
 }
 
 // X-axis callback: show only 3 labels (first, middle, last)
@@ -105,10 +123,13 @@ function threeXCallback(value, index, values) {
   return '';
 }
 
-/* Home chart: consumption (right y, fixed 8-22 with ticks 10/15/20)
-   + TOTAL COST (left y, dynamic clean range recomputed from the data,
-   exactly 3 ticks forced at min/mid/max via afterBuildTicks) */
-export function consumptionPriceChart(canvasId, data, mode) {
+/* Home chart: consumption (right y) + TOTAL COST (left y).
+   Both axes ADAPT to the vehicle's data with a generous buffer so the
+   lines never touch the extremes — ranges are computed from opts.rangeData
+   (the FULL history) when provided, covering the vehicle's entire life.
+   Exactly 3 ticks at min/mid/max on both axes.
+   l/100km mode reverses the consumption axis (lower = better at top). */
+export function consumptionPriceChart(canvasId, data, mode, opts = {}) {
   destroyChart(canvasId);
   const ctx = document.getElementById(canvasId);
   if (!ctx || !data.length) return null;
@@ -117,14 +138,14 @@ export function consumptionPriceChart(canvasId, data, mode) {
   const consValues = mode === 'l/100km' ? data.map((d) => d.l100) : data.map((d) => d.kmL);
   const costValues = data.map((d) => d.cost);
 
-  const costRange = cleanAxisRange(costValues);
+  // Full-history values for range computation (falls back to plotted data)
+  const rd = opts.rangeData || data;
+  const consRangeData = mode === 'l/100km' ? rd.map((d) => d.l100) : rd.map((d) => d.kmL);
+  const consRange = adaptiveRange(consRangeData, 0.3);
+  const costRange = adaptiveRange(rd.map((d) => d.cost), 0.25, true);
 
-  // Force exactly 3 cost ticks at min / mid / max — Chart.js's own step
-  // math can yield 2 or 4 ticks when a new extreme value arrives.
-  const costTicksBuilder = function (scale) {
-    scale.ticks = [costRange.min, (costRange.min + costRange.max) / 2, costRange.max];
-    return scale.ticks;
-  };
+  const consTicks = threeTicksFor(consRange.min, consRange.max);
+  const costTicks = threeTicksFor(costRange.min, costRange.max);
 
   activeCharts[canvasId] = new Chart(ctx, {
     type: 'line',
@@ -179,7 +200,7 @@ export function consumptionPriceChart(canvasId, data, mode) {
           {
             id: 'y-cost',
             position: 'left',
-            afterBuildTicks: costTicksBuilder,
+            afterBuildTicks: costTicks,
             ticks: {
               fontColor: costColor(),
               fontSize: 11,
@@ -192,14 +213,14 @@ export function consumptionPriceChart(canvasId, data, mode) {
           {
             id: 'y-consumption',
             position: 'right',
-            reverse: consumptionAxis(mode).reverse,
-            afterBuildTicks: makeConsumptionTicks(mode),
+            reverse: mode === 'l/100km',
+            afterBuildTicks: consTicks,
             ticks: {
               fontColor: consumptionColor(),
               fontSize: 11,
-              min: consumptionAxis(mode).min,
-              max: consumptionAxis(mode).max,
-              callback: consumptionAxis(mode).label
+              min: consRange.min,
+              max: consRange.max,
+              callback: (v) => consumptionTickLabel(v, mode)
             },
             gridLines: { display: false, drawBorder: false, drawOnChartArea: false }
           }
@@ -210,7 +231,9 @@ export function consumptionPriceChart(canvasId, data, mode) {
   return activeCharts[canvasId];
 }
 
-/* Stats: consumption chart — fixed extent 8-22, ticks at 10/15/20 */
+/* Stats: consumption chart — adaptive range with generous buffer,
+   computed from opts.rangeData (full history) when provided.
+   l/100km reverses the axis so lower = better sits at the top. */
 export function consumptionChart(canvasId, data, mode, opts = {}) {
   destroyChart(canvasId);
   const ctx = document.getElementById(canvasId);
@@ -219,6 +242,10 @@ export function consumptionChart(canvasId, data, mode, opts = {}) {
   const labels = data.map((d) => formatDateLabel(d.date));
   const values = mode === 'l/100km' ? data.map((d) => d.l100) : data.map((d) => d.kmL);
   const showPoints = opts.showPoints || false;
+
+  const rd = opts.rangeData || data;
+  const rangeData = mode === 'l/100km' ? rd.map((d) => d.l100) : rd.map((d) => d.kmL);
+  const range = adaptiveRange(rangeData, 0.3);
 
   activeCharts[canvasId] = new Chart(ctx, {
     type: 'line',
@@ -257,14 +284,14 @@ export function consumptionChart(canvasId, data, mode, opts = {}) {
           gridLines: { display: false, drawBorder: false }
         }],
         yAxes: [{
-          reverse: consumptionAxis(mode).reverse,
-          afterBuildTicks: makeConsumptionTicks(mode),
+          reverse: mode === 'l/100km',
+          afterBuildTicks: threeTicksFor(range.min, range.max),
           ticks: {
             fontColor: consumptionColor(),
             fontSize: 11,
-            min: consumptionAxis(mode).min,
-            max: consumptionAxis(mode).max,
-            callback: consumptionAxis(mode).label
+            min: range.min,
+            max: range.max,
+            callback: (v) => consumptionTickLabel(v, mode)
           },
           gridLines: { display: false, drawBorder: false }
         }]
@@ -274,9 +301,9 @@ export function consumptionChart(canvasId, data, mode, opts = {}) {
   return activeCharts[canvasId];
 }
 
-/* Stats: price per liter — green, FIXED range 1.5-2.5 €/l.
-   Outlier values (mis-entries, foreign-currency rows) are clipped rather
-   than allowed to widen the axis. Dots for short periods. */
+/* Stats: price per liter — green, adaptive range with a generous buffer
+   (full history via opts.rangeData covers years of cheaper fuel), clamped
+   at zero. Dots for short periods. */
 export function priceChart(canvasId, data, opts = {}) {
   destroyChart(canvasId);
   const ctx = document.getElementById(canvasId);
@@ -289,6 +316,12 @@ export function priceChart(canvasId, data, opts = {}) {
   });
 
   const showPoints = opts.showPoints || false;
+  const rd = opts.rangeData || data;
+  const rangeData = rd.map((d) => {
+    const liters = d.liters > 0 ? d.liters : 1;
+    return parseFloat((d.cost / liters).toFixed(2));
+  });
+  const range = adaptiveRange(rangeData, 0.35, true);
 
   activeCharts[canvasId] = new Chart(ctx, {
     type: 'line',
@@ -327,14 +360,13 @@ export function priceChart(canvasId, data, opts = {}) {
           gridLines: { display: false, drawBorder: false }
         }],
         yAxes: [{
+          afterBuildTicks: threeTicksFor(range.min, range.max),
           ticks: {
             fontColor: priceGreenColor(),
             fontSize: 11,
-            min: 1.5,
-            max: 2.5,
-            stepSize: 0.5,
-            // "€1.5", "€2", "€2.5" — strip the trailing .0 from whole numbers
-            callback: (v) => '€' + (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1))
+            min: range.min,
+            max: range.max,
+            callback: (v) => '€' + (v % 1 === 0 ? v.toFixed(0) : v.toFixed(2))
           },
           gridLines: { display: false, drawBorder: false }
         }]

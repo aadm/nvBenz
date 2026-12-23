@@ -67,6 +67,12 @@ function renderList(fillups, units, currency, consumptionMode) {
     if (!iv || !(iv.consumption > 0)) return '';
     return ` &bull; ${formatConsumption(iv.consumption, consumptionMode)} ${modeLabel}`;
   };
+  // Price per liter derived per row: liters • cost | price/liter • …
+  const pricePerLiterFor = (f) => {
+    const l = parseFloat(f.liters);
+    if (!l || l <= 0) return ' | —';
+    return ` | ${formatCost(parseFloat(f.cost) / l, currency)}/l`;
+  };
 
   listEl.innerHTML = sorted.map((f) => {
     const date = f.date.slice(0, 10).replace(/-/g, '/');
@@ -74,7 +80,7 @@ function renderList(fillups, units, currency, consumptionMode) {
       <div class="list-row fillup-row" data-id="${f.id}">
         <div class="main">
           <div class="title">${escapeHtml(date)} &bull; <span class="row-odo">${escapeHtml(f.odo)} km</span></div>
-          <div class="subtitle">${formatVolume(parseFloat(f.liters), units)} &bull; ${formatCost(parseFloat(f.cost), currency)}${consLabelFor(f)} &bull; ${f.full ? 'Full' : 'Partial'}${f.fuelType ? ' &bull; ' + escapeHtml(f.fuelType) : ''}</div>
+          <div class="subtitle">${formatVolume(parseFloat(f.liters), units)} &bull; ${formatCost(parseFloat(f.cost), currency)}${pricePerLiterFor(f)}${consLabelFor(f)} &bull; ${f.full ? 'Full' : 'Partial'}${f.fuelType ? ' &bull; ' + escapeHtml(f.fuelType) : ''}</div>
         </div>
         <div class="trailing">${iconChevronRight(16)}</div>
       </div>

@@ -133,14 +133,32 @@ export async function renderStats() {
     liters: i.liters
   }));
 
+  // Y-axis ranges must cover the vehicle's ENTIRE operational life (a
+  // motorbike with higher km/l, much cheaper fuel years ago), not just the
+  // selected window — compute limits from the full history's intervals.
+  const allIntervals = computeIntervals(fillups);
+  const allChartData = allIntervals.map((i) => ({
+    date: i.endDate,
+    kmL: i.consumption,
+    l100: i.consumption > 0 ? 100 / i.consumption : 0,
+    cost: i.cost,
+    liters: i.liters
+  }));
+
   setTimeout(() => {
     import('../charts.js').then((c) => {
       c.destroyChart('chart-consumption');
       c.destroyChart('chart-price');
       c.destroyChart('chart-monthly');
 
-      c.consumptionChart('chart-consumption', chartData, consumptionMode, { showPoints: isShortPeriod });
-      c.priceChart('chart-price', chartData, { showPoints: isShortPeriod });
+      c.consumptionChart('chart-consumption', chartData, consumptionMode, {
+        showPoints: isShortPeriod,
+        rangeData: allChartData
+      });
+      c.priceChart('chart-price', chartData, {
+        showPoints: isShortPeriod,
+        rangeData: allChartData
+      });
       // Monthly chart follows year-type ranges; stays on the last 12 months
       // for non-yearly selections (All, This mo, Last mo)
       const monthlyData = ['year', '1year', '2years'].includes(selectedRange) ? monthly : allMonthly;

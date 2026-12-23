@@ -68,8 +68,9 @@ rates, CORS-enabled, 3-second timeout) when online; offline it falls back to
 hardcoded sane defaults in `js/views/settings.js` (`DEFAULT_FACTORS`). The user
 can always override the factor manually — edits persist on change.
 
-Recent fill-ups and full-history lists report the fuel type of each entry
-(intervals show the union of fuel types across their fill-ups).
+Recent fill-ups and full-history lists show per row: date + odometer (bold),
+then `liters • cost | price-per-liter • avg-consumption (full fills only,
+unit-aware) • Full/Partial • fuel type`.
 
 The monthly cost & liters chart follows the selected time range: year-type
 ranges (This yr, 1 yr ago, 2 yr ago) redraw it with that window's monthly data;
@@ -82,19 +83,20 @@ fills accumulate their liters into the current open interval until the next full
 Chart conventions:
 - All x-axis labels use `Mon-YY` format (e.g., `Dec-26`, `Mar-24`), flat/horizontal
 - Exactly 3 x-axis tick labels (left, center, right) via explicit callback
-- Exactly 3 y-axis tick labels, integers only (no floats)
-- Consumption axis: blue (`#60a5fa` dark / `#2563eb` light), fixed scale in two modes:
-  - `km/l` mode: extent 8-22 with tick labels at 10, 15, 20 km/l
-  - `l/100km` mode: inverted axis (`reverse: true`) so better (lower) values sit
-    at the top, extent 4.5 (top) to 12.5 (bottom) — the exact conversion of the
-    km/l extent — with tick labels at 5, 7, 10 l/100km (the middle tick is
-    deliberately not at the geometric midpoint)
-- Cost axis: black/white (theme-aware), dynamic clean range with buffer
-- Price per liter: green (`#4ade80` dark / `#16a34a` light), FIXED range 1.5-2.5 €/l
-  with ticks at €1.5, €2, €2.5 — outlier values are clipped rather than allowed to
-  widen the axis
-- Home chart (Consumption & costs): cost axis recomputes dynamically from the
-  displayed data with exactly 3 ticks forced at min/mid/max via afterBuildTicks
+- Exactly 3 y-axis tick labels at min / mid / max (forced via afterBuildTicks)
+- ALL y-axes are ADAPTIVE: limits are computed from the vehicle's FULL
+  history (not just the displayed window) with a generous 25-35% buffer,
+  then floored/ceiled to clean steps — lines never touch the extremes and
+  the limits cover the vehicle's entire operational life (a motorbike with
+  higher km/l, much cheaper fuel years ago). Implemented in
+  `js/charts.js` `adaptiveRange()`; callers pass `rangeData` with the
+  full-history series
+- Consumption axis: blue (`#60a5fa` dark / `#2563eb` light), adaptive range;
+  `l/100km` mode inverts the axis (`reverse: true`) so better (lower)
+  values sit at the top
+- Cost axis: black/white (theme-aware), adaptive range clamped at zero
+- Price per liter: green (`#4ade80` dark / `#16a34a` light), adaptive range
+  clamped at zero (35% buffer — covers years of different fuel prices)
 - Avg consumption card values convert with the selected unit (km/l ⇄ l/100km)
 - Total liters on the Total costs card are rounded up to whole liters
 - Monthly bar chart y-axes: bottom tick (0) has its label hidden — only mid and top
@@ -104,6 +106,25 @@ Chart conventions:
 - Bar chart: solid colors (no outline), adjacent pairs within each month
   (`barPercentage: 1.0`), visible gap between months (`categoryPercentage: 0.7`)
 - Data-point markers shown only when time range is "This month" or "Last month"
+
+### Fill-up locations (GPS)
+
+The fill-up form captures the phone's GPS position automatically on open
+(silent if permission was already granted) and stores lat/lng with every
+new fill-up. The location field shows the coordinates in blue; tapping it
+opens a picker that also displays alternatives:
+
+- **DMS** — degrees/minutes/seconds
+- **Plus code** — e.g. `8FRH9MF6+W7`. Plus codes are an OPEN standard
+  (Open Location Code, Apache-2.0, open-sourced by Google; the same codes
+  Organic Maps displays), not a proprietary Google format
+- **osm.org link** — `openstreetmap.org/#map=17/lat/lng`, with an
+  "Open in OpenStreetMap" button
+
+The paste box accepts any of: decimal `lat, lng`, an osm.org map URL, or a
+plus code (encoded and decoded natively in `js/views/fillup.js` — the OLC
+grid walk, no library needed). Imported Fuelio GPS coordinates are preserved
+and editable the same way.
 
 ## Import your Fuelio archive
 
@@ -339,12 +360,9 @@ All user-facing text lives in the view modules under `js/views/`. Key locations:
 - Store the per-vehicle majority fuel type as a `preferredFuelType` field
   (computed during the import second pass) and pre-select it on the
   fill-up form + show/edit it in the vehicle form
-- Settings option to configure the fixed price-per-liter chart range
-  (currently hardcoded 1.5-2.5 €/l in `js/charts.js` `priceChart`)
 - "Import from gist" button to restore data on a second phone (export already works)
-- GPS recording of refueling location from the fill-up form (lat/lng already
-  stored on Fuelio import, ready to use)
-- Per-vehicle default fuel type auto-selected on the fill-up form
+- Inline map picker (Leaflet + OSM tiles) instead of opening osm.org in a
+  new tab
 - Android install prompt via `beforeinstallprompt`
 - Fill-up series interpolation when a refueling was missed (Fuelio-style
   "missed fill-up" flag support)
