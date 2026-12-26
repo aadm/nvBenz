@@ -99,6 +99,22 @@ function adaptiveRange(values, bufferPct = 0.3, clampZero = false) {
   return { min, max };
 }
 
+// Hard floors for consumption axes. Buffer math on sparse or wide-spread
+// history can otherwise produce unrealistic limits (negative km/l, or a
+// bottom limit near 0 that no real vehicle matches). 3 km/l (cars/motorbikes)
+// and 2.5 l/100km are far below anything real but close enough to keep the
+// buffer generous. Applies to the axis MIN only — the lower end of the scale
+// (bottom in km/l mode, top in reversed l/100km mode).
+const CONS_MIN_KML = 3;
+const CONS_MIN_L100 = 2.5;
+function clampConsumptionMin(range, mode) {
+  const floor = mode === 'l/100km' ? CONS_MIN_L100 : CONS_MIN_KML;
+  if (range.min < floor) range.min = floor;
+  // Safety: floor must never swallow the whole axis
+  if (range.min >= range.max) range.min = Math.max(floor, range.max - 1);
+  return range;
+}
+
 // Force exactly 3 ticks at min / mid / max on any scale
 function threeTicksFor(min, max) {
   return function (scale) {
@@ -141,7 +157,7 @@ export function consumptionPriceChart(canvasId, data, mode, opts = {}) {
   // Full-history values for range computation (falls back to plotted data)
   const rd = opts.rangeData || data;
   const consRangeData = mode === 'l/100km' ? rd.map((d) => d.l100) : rd.map((d) => d.kmL);
-  const consRange = adaptiveRange(consRangeData, 0.3);
+  const consRange = clampConsumptionMin(adaptiveRange(consRangeData, 0.3), mode);
   const costRange = adaptiveRange(rd.map((d) => d.cost), 0.25, true);
 
   const consTicks = threeTicksFor(consRange.min, consRange.max);
@@ -245,7 +261,7 @@ export function consumptionChart(canvasId, data, mode, opts = {}) {
 
   const rd = opts.rangeData || data;
   const rangeData = mode === 'l/100km' ? rd.map((d) => d.l100) : rd.map((d) => d.kmL);
-  const range = adaptiveRange(rangeData, 0.3);
+  const range = clampConsumptionMin(adaptiveRange(rangeData, 0.3), mode);
 
   activeCharts[canvasId] = new Chart(ctx, {
     type: 'line',

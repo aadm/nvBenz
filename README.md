@@ -91,6 +91,9 @@ Chart conventions:
   higher km/l, much cheaper fuel years ago). Implemented in
   `js/charts.js` `adaptiveRange()`; callers pass `rangeData` with the
   full-history series
+- Consumption axes carry HARD FLOORS on the lower limit — 3 km/l (km/l
+  mode) and 2.5 l/100km (l/100km mode) — so buffer math on sparse or
+  wide-spread history can never produce negative or unrealistic limits
 - Consumption axis: blue (`#60a5fa` dark / `#2563eb` light), adaptive range;
   `l/100km` mode inverts the axis (`reverse: true`) so better (lower)
   values sit at the top
