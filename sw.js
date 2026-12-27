@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nvBenz-v37';
+const CACHE_NAME = 'nvBenz-v38';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const STATIC_ASSETS = [
   './js/model.js',
   './js/charts.js',
   './js/icons.js',
+  './js/version.js',
   './js/router.js',
   './js/views/home.js',
   './js/views/vehicles.js',

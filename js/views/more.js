@@ -1,3 +1,4 @@
+import { APP_VERSION, APP_UPDATED } from '../version.js';
 // nvBenz — More view
 
 import { iconChevronLeft, iconChevronRight } from '../icons.js';
@@ -35,6 +36,9 @@ export async function renderMore() {
     </p>
     <p style="font-size:13px; color:var(--text-secondary); margin-top:8px">
       Built in Vanilla JS, IndexedDB and Chart.js; coded by aadm in November 2026 using OpenCode with Nemotron 3.5, Claude Sonnet 5, GLM 5.3; open source, no server, no tracking.
+    </p>
+    <p style="font-size:13px; color:var(--text-secondary); margin-top:8px">
+      Version ${APP_VERSION} · updated ${APP_UPDATED}
     </p>
   `;
 }
