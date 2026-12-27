@@ -216,7 +216,9 @@ function lastActivityWindow(intervals, months = 6) {
   const lastDate = new Date(sorted[sorted.length - 1].date);
   const start = new Date(lastDate);
   start.setMonth(start.getMonth() - months);
-  return sorted.filter((i) => new Date(i.date) >= start);
+  const win = sorted.filter((i) => new Date(i.date) >= start);
+  // Sparse window (a line needs 2+ points): fall back to the last 6 intervals
+  return win.length >= 2 ? win : sorted.slice(-6);
 }
 
 function openVehiclePickerModal(vehicles, activeId) {

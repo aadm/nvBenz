@@ -175,7 +175,7 @@ export function consumptionPriceChart(canvasId, data, mode, opts = {}) {
           borderColor: costColor(),
           backgroundColor: 'transparent',
           borderWidth: 3,
-          pointRadius: 0,
+          pointRadius: data.length < 3 ? 4 : 0,
           pointHoverRadius: 0,
           fill: false,
           tension: 0.3
@@ -187,7 +187,7 @@ export function consumptionPriceChart(canvasId, data, mode, opts = {}) {
           borderColor: consumptionColor(),
           backgroundColor: 'transparent',
           borderWidth: 3,
-          pointRadius: 0,
+          pointRadius: data.length < 3 ? 4 : 0,
           pointHoverRadius: 0,
           fill: false,
           tension: 0.3

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nvBenz-v39';
+const CACHE_NAME = 'nvBenz-v40';
 const STATIC_ASSETS = [
   './',
   './index.html',
