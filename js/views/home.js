@@ -5,6 +5,7 @@ import { getStats, formatConsumption, consumptionLabel, formatDistance, formatVo
 import { iconForKind, iconChevronRight, iconCheck, iconDarkMode, iconLightMode } from '../icons.js';
 
 let statsChart = null;
+let chartFullRange = false; // home chart: false = last 6 months of activity, true = full lifecycle
 
 export async function renderHome() {
   const container = document.getElementById('view-home');
@@ -80,7 +81,8 @@ export async function renderHome() {
     </div>
 
     <div class="section-title">Consumption &amp; costs</div>
-    <div class="chart-wrap" style="min-height:120px; padding:12px;">
+    <div class="chart-toggle" id="chart-range-label">Last 6 months — tap chart for full history</div>
+    <div class="chart-wrap" style="min-height:120px; padding:12px; cursor:pointer;" id="home-chart-wrap">
       <canvas id="home-consumption-chart" height="100"></canvas>
     </div>
 
@@ -164,26 +166,57 @@ export async function renderHome() {
     });
   }
 
-  // Draw dual-axis consumption+cost chart (last 6 months by date).
-  // Y-ranges come from the vehicle's FULL history so limits are stable
-  // and cover the whole operational life of the vehicle.
-  setTimeout(() => {
-    if (statsChart) { statsChart.destroy(); statsChart = null; }
-    import('../charts.js').then((c) => {
-      const sixMonths = getLastSixMonths(stats.consumptionOverTime);
-      statsChart = c.consumptionPriceChart('home-consumption-chart', sixMonths, consumptionMode, {
-        rangeData: stats.consumptionOverTime
+  // Draw dual-axis consumption+cost chart. Default view: the last 6 months
+  // OF ACTIVITY — anchored to the vehicle's last recorded fill-up, not to
+  // today, so retired vehicles still show their final period. Tapping the
+  // chart toggles to the vehicle's entire lifecycle. Y-ranges always come
+  // from the FULL history so limits are stable across the whole life.
+  const rangeLabel = document.getElementById('chart-range-label');
+  const chartWrap = document.getElementById('home-chart-wrap');
+
+  const drawHomeChart = () => {
+    setTimeout(() => {
+      if (statsChart) { statsChart.destroy(); statsChart = null; }
+      import('../charts.js').then((c) => {
+        const plotData = chartFullRange
+          ? stats.consumptionOverTime
+          : lastActivityWindow(stats.consumptionOverTime, 6);
+        statsChart = c.consumptionPriceChart('home-consumption-chart', plotData, consumptionMode, {
+          rangeData: stats.consumptionOverTime
+        });
       });
+    }, 50);
+  };
+
+  if (rangeLabel) {
+    rangeLabel.textContent = chartFullRange
+      ? 'Full history — tap chart for last 6 months'
+      : 'Last 6 months — tap chart for full history';
+  }
+  if (chartWrap) {
+    chartWrap.addEventListener('click', () => {
+      chartFullRange = !chartFullRange;
+      if (rangeLabel) {
+        rangeLabel.textContent = chartFullRange
+          ? 'Full history — tap chart for last 6 months'
+          : 'Last 6 months — tap chart for full history';
+      }
+      drawHomeChart();
     });
-  }, 50);
+  }
+  drawHomeChart();
 }
 
-// Return intervals from the last 6 months (chronological), not just last 6 entries
-function getLastSixMonths(intervals) {
+// Return the intervals from the 6 months preceding the vehicle's LAST
+// recorded activity — for a current car that is roughly the last 6 months
+// from today; for a retired vehicle it shows its final period of use.
+function lastActivityWindow(intervals, months = 6) {
   if (!intervals || intervals.length === 0) return [];
-  const now = new Date();
-  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 6, 1);
-  return intervals.filter((i) => new Date(i.date) >= sixMonthsAgo);
+  const sorted = [...intervals].sort((a, b) => new Date(a.date) - new Date(b.date));
+  const lastDate = new Date(sorted[sorted.length - 1].date);
+  const start = new Date(lastDate);
+  start.setMonth(start.getMonth() - months);
+  return sorted.filter((i) => new Date(i.date) >= start);
 }
 
 function openVehiclePickerModal(vehicles, activeId) {

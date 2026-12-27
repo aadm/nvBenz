@@ -244,34 +244,35 @@ function render(container, ordered) {
     <form id="fu-form" class="fu-compact">
       <div class="input-pair">
         <div class="form-group half">
-          <label>Date &amp; time</label>
-          <input type="datetime-local" id="fu-date" value="${escapeHtml(state.date)}">
+          <label>Odometer (km)</label>
+          <input type="text" id="fu-odo" class="big-input placeholder-muted" value="" placeholder="${escapeHtml(state.odo)}" inputmode="decimal" autocomplete="off">
         </div>
         <div class="form-group half">
-          <label>Odometer (km)</label>
-          <input type="text" id="fu-odo" class="big-input" value="${escapeHtml(state.odo)}" placeholder="0" inputmode="decimal" autocomplete="off">
+          <label>Fuel type</label>
+          ${fuelSelect}
         </div>
-      </div>
-
-      <div class="form-group">
-        <label>Fuel type</label>
-        ${fuelSelect}
       </div>
 
       <div class="input-pair">
         <div class="form-group half">
-          <label>Price per liter (${sym}/l)</label>
+          <label>Fuel Price (${sym}/l)</label>
           <input type="text" id="fu-ppl" class="big-input placeholder-muted" value="${escapeHtml(state.pricePerLiter)}" placeholder="0.00" inputmode="decimal" autocomplete="off">
         </div>
         <div class="form-group half">
-          <label>Total paid (${sym})</label>
+          <label>Cost (${sym})</label>
           <input type="text" id="fu-total" class="big-input placeholder-muted" value="${escapeHtml(state.totalCost)}" placeholder="0.00" inputmode="decimal" autocomplete="off">
         </div>
       </div>
 
-      <div class="form-group">
-        <label>Liters (calculated)</label>
-        <input type="text" id="fu-liters" readonly style="background:var(--bg-tertiary); color:var(--text-secondary);">
+      <div class="input-pair">
+        <div class="form-group half">
+          <label>Liters (calculated)</label>
+          <input type="text" id="fu-liters" class="big-input" readonly style="background:var(--bg-tertiary); color:var(--text-secondary);">
+        </div>
+        <div class="form-group half">
+          <label>Date &amp; time</label>
+          <input type="datetime-local" id="fu-date" value="${escapeHtml(state.date)}">
+        </div>
       </div>
 
       <div class="toggle-row">
@@ -280,14 +281,14 @@ function render(container, ordered) {
       </div>
 
       <div class="form-group">
-        <label>Notes / station</label>
+        <label>Notes</label>
         <input type="text" id="fu-notes" value="${escapeHtml(state.notes)}" placeholder="e.g. Eni station">
       </div>
 
       <div class="form-group">
         <label>Location</label>
         <div class="loc-row">
-          <input type="text" id="fu-latlng" class="loc-field" readonly value="${escapeHtml(locValue)}" placeholder="tap to set location">
+          <input type="text" id="fu-latlng" class="loc-field loc-select-field" readonly value="${escapeHtml(locValue)}" placeholder="tap to set location">
           <button type="button" class="icon-btn loc-btn" id="btn-locate" title="Use GPS">${iconMyLocation(20)}</button>
         </div>
       </div>
@@ -297,8 +298,13 @@ function render(container, ordered) {
   `;
 
   const el = (id) => document.getElementById(id);
-  el('fu-date').addEventListener('input', (e) => { state.date = e.target.value; });
-  el('fu-odo').addEventListener('input', (e) => { state.odo = e.target.value; });
+  // Odometer: the gray placeholder shows the previous reading; state.odo
+  // keeps that suggestion until the user actually types, so an untouched
+  // field saves with the previous odometer.
+  el('fu-odo').addEventListener('input', (e) => {
+    if (e.target.value !== '') state.odo = e.target.value;
+    else state.odo = e.target.placeholder;
+  });
   el('fu-fuel-type').addEventListener('change', (e) => { state.fuelType = e.target.value; });
   el('fu-ppl').addEventListener('input', (e) => {
     state.pricePerLiter = e.target.value;
@@ -308,6 +314,7 @@ function render(container, ordered) {
     state.totalCost = e.target.value;
     updateLitersPreview();
   });
+  el('fu-date').addEventListener('input', (e) => { state.date = e.target.value; });
   el('fu-notes').addEventListener('input', (e) => { state.notes = e.target.value; });
 
   function updateLitersPreview() {
@@ -334,7 +341,10 @@ function render(container, ordered) {
 
 // ---------- location picker widget ----------
 
-function openLocationModal() {
+// Reusable location picker: opens the modal pre-filled with lat/lng and
+// calls onSet(lat, lng) — null/null when the user clears the location.
+// Used by both the fill-up form and the edit modal in fillup-list.js.
+export function openLocationPicker(lat, lng, onSet) {
   const modal = document.createElement('div');
   modal.className = 'modal-overlay';
   modal.onclick = (e) => { if (e.target === modal) document.body.removeChild(modal); };
@@ -347,11 +357,11 @@ function openLocationModal() {
       <div class="input-pair">
         <div class="form-group half">
           <label>Latitude</label>
-          <input type="text" id="loc-lat" inputmode="decimal" value="${state.lat != null ? state.lat : ''}" placeholder="45.4642">
+          <input type="text" id="loc-lat" inputmode="decimal" value="${lat != null ? lat : ''}" placeholder="45.4642">
         </div>
         <div class="form-group half">
           <label>Longitude</label>
-          <input type="text" id="loc-lng" inputmode="decimal" value="${state.lng != null ? state.lng : ''}" placeholder="9.1900">
+          <input type="text" id="loc-lng" inputmode="decimal" value="${lng != null ? lng : ''}" placeholder="9.1900">
         </div>
       </div>
       <div class="form-group">
@@ -411,17 +421,24 @@ function openLocationModal() {
   el('btn-loc-save').addEventListener('click', () => {
     const lat = parseDecimal(el('loc-lat').value);
     const lng = parseDecimal(el('loc-lng').value);
+    let result;
     if ((lat === 0 && lng === 0) || isNaN(lat) || isNaN(lng)) {
-      // Both zero or invalid = clear the location
-      state.lat = null;
-      state.lng = null;
+      result = { lat: null, lng: null }; // both zero/invalid = clear the location
     } else {
-      state.lat = +lat.toFixed(5);
-      state.lng = +lng.toFixed(5);
+      result = { lat: +lat.toFixed(5), lng: +lng.toFixed(5) };
     }
     document.body.removeChild(modal);
-    updateLocField();
+    onSet(result.lat, result.lng);
     showToast('Location set', 'success');
+  });
+}
+
+// Fill-up form wrapper around the shared picker
+function openLocationModal() {
+  openLocationPicker(state.lat, state.lng, (lat, lng) => {
+    state.lat = lat;
+    state.lng = lng;
+    updateLocField();
   });
 }
 

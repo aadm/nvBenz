@@ -108,7 +108,7 @@ export function openFillupEditModal(fillupId, onDone) {
   content.innerHTML = `
     <h2>Edit fill-up</h2>
     <div class="modal-scroll">
-      <div id="fillup-edit-content" style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;">Loading...</div>
+      <div id="fillup-edit-content" class="fu-compact" style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;">Loading...</div>
     </div>
     <div class="modal-actions">
       <button class="btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
@@ -155,50 +155,70 @@ async function loadFillupEditForm(fillupId, modal, onDone) {
     return a.name.localeCompare(b.name);
   });
   const currentFuel = f.fuelType || 'Unspecified';
-  let fuelSelect = '<select id="edit-fuel-type">';
+  let fuelOptions = '';
   if (!ordered.some((ft) => ft.name === currentFuel) && currentFuel !== 'Unspecified') {
-    fuelSelect += `<option value="${escapeHtml(currentFuel)}" selected>${escapeHtml(currentFuel)}</option>`;
+    fuelOptions += `<option value="${escapeHtml(currentFuel)}" selected>${escapeHtml(currentFuel)}</option>`;
   }
   for (const ft of ordered) {
-    fuelSelect += `<option value="${escapeHtml(ft.name)}" ${ft.name === currentFuel ? 'selected' : ''}>${escapeHtml(ft.name)}</option>`;
+    fuelOptions += `<option value="${escapeHtml(ft.name)}" ${ft.name === currentFuel ? 'selected' : ''}>${escapeHtml(ft.name)}</option>`;
   }
   if (!ordered.some((ft) => ft.name === 'Unspecified')) {
-    fuelSelect += `<option value="Unspecified" ${currentFuel === 'Unspecified' ? 'selected' : ''}>Unspecified</option>`;
+    fuelOptions += `<option value="Unspecified" ${currentFuel === 'Unspecified' ? 'selected' : ''}>Unspecified</option>`;
   }
-  fuelSelect += '</select>';
+
+  // Same layout as the main fill-up screen: odo+fuel, price+cost,
+  // liters+date, toggle, notes, location. Values are the record's own.
+  let editLat = f.lat != null ? f.lat : null;
+  let editLng = f.lng != null ? f.lng : null;
+  const locValue = (editLat != null && editLng != null) ? `${editLat.toFixed(5)}, ${editLng.toFixed(5)}` : '';
 
   contentEl.innerHTML = `
-    <div class="form-group">
-      <label>Date &amp; time</label>
-      <input type="datetime-local" id="edit-date" value="${escapeHtml(dateForInput(f.date))}">
+    <div class="input-pair">
+      <div class="form-group half">
+        <label>Odometer (km)</label>
+        <input type="text" id="edit-odo" class="big-input placeholder-muted" value="${escapeHtml(f.odo)}" placeholder="0" inputmode="decimal" autocomplete="off">
+      </div>
+      <div class="form-group half">
+        <label>Fuel type</label>
+        <select id="edit-fuel-type" class="select-dropdown">${fuelOptions}</select>
+      </div>
     </div>
-    <div class="form-group">
-      <label>Odometer (km)</label>
-      <input type="text" id="edit-odo" class="big-input" value="${escapeHtml(f.odo)}" placeholder="0" inputmode="decimal" autocomplete="off">
+
+    <div class="input-pair">
+      <div class="form-group half">
+        <label>Fuel Price (€/l)</label>
+        <input type="text" id="edit-ppl" class="big-input placeholder-muted" value="${escapeHtml((parseFloat(f.cost) / parseFloat(f.liters || 1)).toFixed(2))}" placeholder="0.00" inputmode="decimal" autocomplete="off">
+      </div>
+      <div class="form-group half">
+        <label>Cost (€)</label>
+        <input type="text" id="edit-total" class="big-input placeholder-muted" value="${escapeHtml(parseFloat(f.cost).toFixed(2))}" placeholder="0.00" inputmode="decimal" autocomplete="off">
+      </div>
     </div>
-    <div class="form-group">
-      <label>Fuel type</label>
-      ${fuelSelect}
+
+    <div class="input-pair">
+      <div class="form-group half">
+        <label>Liters (calculated)</label>
+        <input type="text" id="edit-liters" class="big-input" readonly style="background:var(--bg-tertiary); color:var(--text-secondary);">
+      </div>
+      <div class="form-group half">
+        <label>Date &amp; time</label>
+        <input type="datetime-local" id="edit-date" value="${escapeHtml(dateForInput(f.date))}">
+      </div>
     </div>
-    <div class="form-group">
-      <label>Price per liter (€/l)</label>
-      <input type="text" id="edit-ppl" class="big-input placeholder-muted" value="${escapeHtml((parseFloat(f.cost) / parseFloat(f.liters || 1)).toFixed(2))}" placeholder="0.00" inputmode="decimal" autocomplete="off">
-    </div>
-    <div class="form-group">
-      <label>Total paid (€)</label>
-      <input type="text" id="edit-total" class="big-input placeholder-muted" value="${escapeHtml(parseFloat(f.cost).toFixed(2))}" placeholder="0.00" inputmode="decimal" autocomplete="off">
-    </div>
-    <div class="form-group">
-      <label>Liters (calculated)</label>
-      <input type="text" id="edit-liters" class="big-input" readonly style="background:var(--bg-tertiary); color:var(--text-secondary);">
-    </div>
+
     <div class="toggle-row">
       <input type="checkbox" id="edit-full" ${f.full === true || f.full === 1 || f.full === '1' ? 'checked' : ''}>
       <label for="edit-full">Full tank</label>
     </div>
+
     <div class="form-group">
-      <label>Notes / station</label>
+      <label>Notes</label>
       <input type="text" id="edit-notes" value="${escapeHtml(f.notes || '')}" placeholder="e.g. Eni station">
+    </div>
+
+    <div class="form-group">
+      <label>Location</label>
+      <input type="text" id="edit-latlng" class="loc-field loc-select-field" readonly value="${escapeHtml(locValue)}" placeholder="tap to set location">
     </div>
   `;
 
@@ -214,6 +234,19 @@ async function loadFillupEditForm(fillupId, modal, onDone) {
   el('edit-ppl').addEventListener('input', updateLiters);
   el('edit-total').addEventListener('input', updateLiters);
   updateLiters();
+
+  // Location: tap the field to open the shared picker (from fillup.js)
+  el('edit-latlng').addEventListener('click', () => {
+    import('./fillup.js').then((m) => {
+      m.openLocationPicker(editLat, editLng, (lat, lng) => {
+        editLat = lat;
+        editLng = lng;
+        const field = el('edit-latlng');
+        if (lat != null && lng != null) field.value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        else field.value = '';
+      });
+    });
+  });
 
   // After save/delete: refresh the caller's list (Home recent list passes
   // its own callback; the View All list re-renders by default)
@@ -245,8 +278,8 @@ async function loadFillupEditForm(fillupId, modal, onDone) {
         // Preserve fields the edit form does not touch — IndexedDB put()
         // replaces the whole record, so omitting vehicleId would orphan it.
         vehicleId: f.vehicleId,
-        lat: f.lat,
-        lng: f.lng,
+        lat: editLat,
+        lng: editLng,
         date: el('edit-date').value,
         odo: odo.toString(),
         liters,

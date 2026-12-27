@@ -387,12 +387,14 @@ input[type="submit"] {
 .fu-compact .toggle-row { padding: 8px 12px; margin-bottom: 8px; }
 .fu-compact .btn-primary { padding: 13px; font-size: 17px; margin-top: 4px; }
 
-/* Fuel type select: clearly a dropdown — stronger chevron, accent border */
+/* Fuel type select: clearly a dropdown — double arrow (unfold_more
+   Material Symbol), accent border */
 .select-dropdown {
   border-color: var(--accent);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2360a5fa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-size: 20px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 -960 960 960' fill='%2360a5fa'%3E%3Cpath d='M480-120 300-300l58-58 122 122 122-122 58 58-180 180ZM358-598l-58-58 180-180 180 180-58 58-122-122-122 122Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
   background-position: right 14px center;
+  background-size: 18px;
   padding-right: 44px;
 }
 
@@ -406,6 +408,25 @@ input[type="submit"] {
   letter-spacing: 0.01em;
 }
 .loc-btn { flex-shrink: 0; }
+
+/* Chart range toggle hint (home chart) */
+.chart-toggle {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin: -8px 0 8px;
+  user-select: none;
+}
+
+/* Location field styled like a selectbox: same double arrow far right */
+.loc-select-field {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 -960 960 960' fill='%2360a5fa'%3E%3Cpath d='M480-120 300-300l58-58 122 122 122-122 58 58-180 180ZM358-598l-58-58 180-180 180 180-58 58-122-122-122 122Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 18px;
+  padding-right: 44px;
+}
 
 /* Location widget: alternative format rows (DMS / plus code / osm link) */
 .loc-alt { margin: 4px 0 10px; }

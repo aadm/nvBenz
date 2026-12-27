@@ -110,6 +110,20 @@ Chart conventions:
   (`barPercentage: 1.0`), visible gap between months (`categoryPercentage: 0.7`)
 - Data-point markers shown only when time range is "This month" or "Last month"
 
+Home chart (Consumption & costs): the plotted window is the last 6 months
+OF ACTIVITY — anchored to the vehicle's last recorded fill-up, not to
+today, so a retired vehicle shows its final period of use instead of an
+empty chart. Tapping the chart (or the hint label above it) toggles
+between that window and the vehicle's entire lifecycle. Y-ranges always
+come from the full history either way.
+
+Fill-up form (new entry and edit modal share the same layout):
+odometer + fuel type on row 1 (previous odometer shown as a gray
+placeholder, used as-is if not overwritten), Fuel Price + Cost on row 2,
+liters (readonly) + date/time on row 3, then full-tank toggle, notes,
+and location. Fuel type and location fields carry a double-arrow
+(unfold_more) affordance marking them as tappable selectors.
+
 ### Fill-up locations (GPS)
 
 The fill-up form captures the phone's GPS position automatically on open
